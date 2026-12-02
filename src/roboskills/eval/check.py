@@ -97,6 +97,9 @@ def load(manifest, only=None, extra=None):
 
 
 def main():
+    from roboskills.core.process import utf8
+
+    utf8()
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("module", help="the adapter's launch module")
     p.add_argument("--oracles", type=Path, required=True, help="the manifest of recorded successful episodes")

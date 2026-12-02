@@ -8,7 +8,7 @@ import types
 from pathlib import Path
 
 
-os.environ.setdefault("MUJOCO_GL", "egl")
+os.environ.setdefault("MUJOCO_GL", "egl" if sys.platform.startswith("linux") else "glfw")  # Windows: no EGL
 
 import imageio.v2 as imageio
 import mujoco
@@ -26,6 +26,18 @@ SITE_PALM = np.array([[0.0, 0.0, 1.0, 0.05], [0.0, -1.0, 0.0, 0.0], [1.0, 0.0, 0
 PALM_TCP = np.array([[1.0, 0.0, 0.0, 0.04], [0.0, 0.0, -1.0, 0.0], [0.0, 1.0, 0.0, 0.07], [0.0, 0.0, 0.0, 1.0]])
 OPEN = np.array([0.0] * 12 + [0.263, 0.0, 0.0, 0.0])
 CLOSED = np.array([0.0, 1.2, 1.3, 1.2] * 3 + [1.3, 0.5, 0.5, 1.1])
+
+
+def _release_gl():
+    """Release this thread's GL context, so the renderers can make it current from the server's other threads."""
+    if os.environ["MUJOCO_GL"] == "egl":
+        from OpenGL import EGL
+
+        EGL.eglMakeCurrent(EGL.eglGetCurrentDisplay(), EGL.EGL_NO_SURFACE, EGL.EGL_NO_SURFACE, EGL.EGL_NO_CONTEXT)
+    elif os.environ["MUJOCO_GL"] == "glfw":
+        import glfw
+
+        glfw.make_context_current(None)
 
 
 class DexJoCo:
@@ -140,9 +152,7 @@ class DexJoCo:
         self.frames, self.actions = [initial["ego" if self.dual else "front"][::2, ::2]], []
         self.record = True
         self._video_index = list(self._cams).index("ego" if self.dual else "front")
-        from OpenGL import EGL
-
-        EGL.eglMakeCurrent(EGL.eglGetCurrentDisplay(), EGL.EGL_NO_SURFACE, EGL.EGL_NO_SURFACE, EGL.EGL_NO_CONTEXT)
+        _release_gl()
 
     def site(self, side: str) -> np.ndarray:
         T = np.eye(4)

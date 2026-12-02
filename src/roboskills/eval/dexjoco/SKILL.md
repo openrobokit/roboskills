@@ -34,7 +34,17 @@ not contain simulator assets, experiment code, model weights or rollout outputs.
 
 The benchmark source is `brave-eai/dexjoco` at
 `8d23b0fab23b17a58c4b55f3942e17013aaf8267`. The host uses Python 3.10,
-MuJoCo 3.4.0, PyTorch 2.11 CUDA 12.6, Warp 1.18 and RoboKit 1.0.0rc1.
+MuJoCo 3.4.0, PyTorch 2.11 (CUDA 12.6 on Linux, 12.8 on Windows for Blackwell GPUs), Warp 1.18 and RoboKit 1.0.0rc1.
+
+### Windows (native runtime only)
+
+The same steps run in Git Bash on Windows x64 with an NVIDIA driver; the venv's interpreter is
+`src/roboskills/eval/dexjoco/.venv/Scripts/python.exe`. Rendering uses GLFW (`MUJOCO_GL=glfw`, the default there;
+EGL is Linux-only), the launcher and checker re-run themselves in Python's UTF-8 mode, and model CLIs installed by npm
+run as their native binaries. Docker and Apptainer runtimes stay Linux-only. Verified 2026-11-28 on an RTX 5060
+Laptop GPU (8 GB, Windows 11): the no-op check of `hammer_nail` and `bimanual_unlock_ipad`, RGB-D and robot masks on
+every camera, RoboKit plans executed to within 1.1 mm, SAM 3 segmentation, and a three-turn agent episode. The first
+plan compiles Warp's kernels once (about 6 minutes); later plans take under a second.
 
 ## Runtimes
 

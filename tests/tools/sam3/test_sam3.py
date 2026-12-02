@@ -14,9 +14,11 @@ import numpy as np
 import pytest
 from PIL import Image
 
+from roboskills.core.process import SESSION, signal_group
 from roboskills.tools.sam3 import sam3
 
 
+@pytest.mark.skipif(os.name != "posix", reason="os.kill(pid, 0) probes a process only on POSIX")
 def test_close_reaps_a_launcher_and_its_child_on_eof():
     child = "import os,sys; print(os.getpid(),flush=True); sys.stdin.read()"
     launcher = "import subprocess,sys; sys.exit(subprocess.call([sys.executable,'-c',sys.argv[1]],stdin=sys.stdin))"
@@ -25,7 +27,7 @@ def test_close_reaps_a_launcher_and_its_child_on_eof():
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         text=True,
-        start_new_session=True,
+        **SESSION,
     )
     worker = object.__new__(sam3.Sam)
     worker.p, worker._closed = process, False
@@ -38,7 +40,7 @@ def test_close_reaps_a_launcher_and_its_child_on_eof():
         worker.close()  # idempotent: no stale process group is signaled
     finally:
         if process.poll() is None:
-            os.killpg(process.pid, signal.SIGKILL)
+            signal_group(process, kill=True)
             process.wait()
 
 
@@ -48,7 +50,7 @@ def test_constructor_failure_closes_the_worker(monkeypatch):
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         text=True,
-        start_new_session=True,
+        **SESSION,
     )
     arguments = []
 
@@ -59,7 +61,7 @@ def test_constructor_failure_closes_the_worker(monkeypatch):
     monkeypatch.setattr(sam3.subprocess, "Popen", launch)
     with pytest.raises(RuntimeError, match="SAM 3 worker exited"):
         sam3.Sam()
-    assert arguments[0]["start_new_session"]
+    assert SESSION.items() <= arguments[0].items()
     assert process.returncode == 0 and process.stdout.closed and process.stdin.closed
 
 

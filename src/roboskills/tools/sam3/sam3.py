@@ -19,7 +19,6 @@ import base64
 import io
 import json
 import os
-import signal
 import subprocess
 import sys
 from contextlib import suppress
@@ -32,6 +31,8 @@ MIN_SCORE = 0.3  # default SAM 3 score a detection must reach, for a find and ev
 PALETTE = [0, 0, 0, 0, 255, 0, 255, 0, 0, 0, 0, 255, 255, 255, 0, 255, 0, 255, 0, 255, 255]  # background, 1, 2, ...
 
 
+# the weights: the gated Hugging Face repo, or $SAM3_MODEL (a local copy, e.g. ModelScope's facebook/sam3 mirror)
+WEIGHTS = os.environ.get("SAM3_MODEL") or "facebook/sam3"
 UV = ["uv", "run", "--quiet", __file__]  # this file in its own environment, on $CUDA_VISIBLE_DEVICES
 
 
@@ -70,9 +71,11 @@ class Sam:
     """SAM 3 kept loaded in a worker process (`serve`); call close() before reusing its GPU allocation."""
 
     def __init__(self):
+        from roboskills.core.process import SESSION  # host side only: the model side imports nothing of roboskills
+
         self._closed = False
         self.p = subprocess.Popen([*UV, "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1,
-                                  start_new_session=True)  # fmt: skip
+                                  **SESSION)  # fmt: skip
         try:
             self._reply()
         except BaseException:
@@ -89,8 +92,9 @@ class Sam:
         try:
             self.p.wait(timeout=15)
         except subprocess.TimeoutExpired:
-            with suppress(ProcessLookupError):
-                os.killpg(self.p.pid, signal.SIGKILL)
+            from roboskills.core.process import signal_group
+
+            signal_group(self.p, kill=True)
             self.p.wait(timeout=5)
         self.p.stdout.close()
         self._closed = True
@@ -124,8 +128,8 @@ def serve():
     from transformers import Sam3Model, Sam3Processor
 
     device, dtype = ("cuda", torch.bfloat16) if torch.cuda.is_available() else ("cpu", torch.float32)
-    model = Sam3Model.from_pretrained("facebook/sam3", dtype=dtype).to(device).eval()
-    proc = Sam3Processor.from_pretrained("facebook/sam3")
+    model = Sam3Model.from_pretrained(WEIGHTS, dtype=dtype).to(device).eval()
+    proc = Sam3Processor.from_pretrained(WEIGHTS)
     print("SAM3 " + json.dumps(dict(ready=True, device=device)), flush=True)
     for line in sys.stdin:
         try:
@@ -166,8 +170,8 @@ def segment(video, out, frame, threshold, at, many, order, stride, *prompts):
     while (got := capture.read())[0]:
         frames.append(np.ascontiguousarray(got[1][..., ::-1]))
     model, proc = (
-        Sam3Model.from_pretrained("facebook/sam3").cuda().eval(),
-        Sam3Processor.from_pretrained("facebook/sam3"),
+        Sam3Model.from_pretrained(WEIGHTS).cuda().eval(),
+        Sam3Processor.from_pretrained(WEIGHTS),
     )
     found, i = {}, 0
     for prompt, count in zip(prompts, map(int, many.split(","))):
@@ -192,8 +196,8 @@ def segment(video, out, frame, threshold, at, many, order, stride, *prompts):
             found[i] = dict(prompt=prompt, text=None, score=None, box=None, point=point)
     del model
     torch.cuda.empty_cache()
-    tracker = Sam3TrackerVideoModel.from_pretrained("facebook/sam3").cuda().eval()
-    video = Sam3TrackerVideoProcessor.from_pretrained("facebook/sam3")
+    tracker = Sam3TrackerVideoModel.from_pretrained(WEIGHTS).cuda().eval()
+    video = Sam3TrackerVideoProcessor.from_pretrained(WEIGHTS)
     seen = list(range(frame % int(stride), len(frames), int(stride)))  # the frames the tracker sees
     state = video.init_video_session(
         video=[frames[f] for f in seen], inference_device="cuda", video_storage_device="cpu"
