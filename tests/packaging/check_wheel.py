@@ -12,7 +12,7 @@ if __name__ == "__main__":
     wheel = Path(sys.argv[1]).resolve()
     with ZipFile(wheel) as archive:
         names = archive.namelist()
-        assert all(name.startswith(("roboskills/", "roboskills-0.1.0.dist-info/")) for name in names)
+        assert all(name.startswith(("roboskills/", "roboskills-0.1.1.dist-info/")) for name in names)
         assert not any(name.startswith("roboskills/artifacts/") for name in names)
         assert not any(name.endswith((".mp4", ".webm", ".mov")) for name in names)
     with tempfile.TemporaryDirectory(prefix="roboskills-wheel-") as directory:

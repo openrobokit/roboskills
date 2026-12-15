@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "roboskills"
-version = "0.1.0"
+version = "0.1.1"
 authors = [{ name = "OpenRoboKit", email = "jianglong.yeh@gmail.com" }]
 description = "A minimal set of agent workflows and tools for robotics"
 readme = "README.md"
@@ -24,7 +24,7 @@ sam = ["transformers>=5.0", "torch", "torchvision"]
 dev = [
     "ruff>=0.5", "pytest>=8,<9", "PyYAML", "opencv-python-headless==4.10.0.84",
     "h5py", "trimesh", "shapely>=2", "mujoco>=3.5",
-    "robokit[mjwarp]>=1.0.0rc1",  # tools/robokit imports it where used, like graspkit; real2sim agents may call its SimMPC
+    "robokit[mjwarp]>=1.0.0rc1,<1.1",  # tools/robokit imports it where used, like graspkit; real2sim agents may call its SimMPC
     "warp-lang==1.18.0",  # MuJoCo Warp's; its CUDA 12 build (sources)
 ]
 yam = ["i2rt", "pyrealsense2", "imageio[ffmpeg]"]  # real YAM deployment (eval/yam): I2RT's arm SDK, not on PyPI (sources), RealSense, H.264 video
