@@ -25,4 +25,4 @@ build:
 	uv build
 
 check-package: build
-	uv run --no-project python tests/packaging/check_wheel.py dist/roboskills-0.1.0-py3-none-any.whl
+	uv run --no-project python tests/packaging/check_wheel.py dist/roboskills-0.1.1-py3-none-any.whl

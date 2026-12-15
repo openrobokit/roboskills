@@ -4046,7 +4046,7 @@ mjwarp = [
 
 [[package]]
 name = "roboskills"
-version = "0.1.0"
+version = "0.1.1"
 source = { editable = "." }
 dependencies = [
     { name = "numpy" },
@@ -4106,7 +4106,7 @@ dev = [
     { name = "opencv-python-headless", specifier = "==4.10.0.84" },
     { name = "pytest", specifier = ">=8,<9" },
     { name = "pyyaml" },
-    { name = "robokit", extras = ["mjwarp"], specifier = ">=1.0.0rc1" },
+    { name = "robokit", extras = ["mjwarp"], specifier = ">=1.0.0rc1,<1.1" },
     { name = "ruff", specifier = ">=0.5" },
     { name = "shapely", specifier = ">=2" },
     { name = "trimesh" },
