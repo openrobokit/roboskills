@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from roboskills.core.process import load, terminate
+from roboskills.core.process import SESSION, load, terminate
 from roboskills.eval import records
 
 
@@ -40,6 +40,7 @@ def test_load_takes_modules_files_and_attributes(tmp_path):
     assert load(f"{tmp_path / 'adapter.py'}:make")() == 7
 
 
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="alive() reads /proc")
 def test_terminate_stops_the_whole_group_even_a_child_that_ignores_term(tmp_path):
     marker = tmp_path / "child.pid"
     code = (
@@ -49,7 +50,7 @@ def test_terminate_stops_the_whole_group_even_a_child_that_ignores_term(tmp_path
         f"open({str(marker)!r}, 'w').write(str(child.pid))\n"
         "time.sleep(60)\n"
     )
-    process = subprocess.Popen([sys.executable, "-c", code], start_new_session=True)
+    process = subprocess.Popen([sys.executable, "-c", code], **SESSION)
     deadline = time.monotonic() + 10
     while not marker.exists() and time.monotonic() < deadline:
         time.sleep(0.05)

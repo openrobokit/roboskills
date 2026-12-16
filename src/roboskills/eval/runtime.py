@@ -32,12 +32,13 @@ import os
 import secrets
 import shlex
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
 import time
 from pathlib import Path
+
+from roboskills.core.process import SESSION, signal_group
 
 
 RUNTIMES = ("native", "docker", "apptainer")
@@ -142,8 +143,9 @@ class Server:
         self.runtime, self.gpu, self.proc, self.container, self.workdir = runtime, str(gpu), None, None, workdir
         self.stop_s = stop_s
         atexit.register(self.close)  # an exiting host leaves no container or scratch behind (a killed one may)
-        self.name = name or f"sk-{os.getuid()}-{secrets.token_hex(4)}"
-        self.scratch = Path(tempfile.gettempdir()) / f"sk-{os.getuid()}" / self.name
+        uid = os.getuid() if hasattr(os, "getuid") else getpass.getuser()  # Windows has no uid
+        self.name = name or f"sk-{uid}-{secrets.token_hex(4)}"
+        self.scratch = Path(tempfile.gettempdir()) / f"sk-{uid}" / self.name
         env = dict(env or {})
         if runtime == "native":
             self.prefix, self.env = [], dict(os.environ, **env, CUDA_VISIBLE_DEVICES=self.gpu)
@@ -205,7 +207,7 @@ class Server:
         """Start the simulator's process `cmd` in its runtime, its output in `log`; returns the process."""
         cwd = self.workdir if self.runtime == "native" else None
         self.proc = subprocess.Popen(self.prefix + [str(c) for c in cmd], stdout=open(log, "w"), stderr=subprocess.STDOUT,
-                                     env=self.env, cwd=cwd, start_new_session=True)  # fmt: skip
+                                     env=self.env, cwd=cwd, **SESSION)  # fmt: skip
         return self.proc
 
     def ready(self, log, marker, boot_s):
@@ -227,12 +229,10 @@ class Server:
             subprocess.run(["docker", "rm", "-f", self.container], capture_output=True, check=False)
             self.container = None
         elif proc is not None:  # native or apptainer (whose own process can exit before the simulator's): the group
-            with contextlib.suppress(ProcessLookupError):
-                os.killpg(proc.pid, signal.SIGTERM)
+            signal_group(proc)
             with contextlib.suppress(subprocess.TimeoutExpired):
                 proc.wait(timeout=self.stop_s)
-            with contextlib.suppress(ProcessLookupError):
-                os.killpg(proc.pid, signal.SIGKILL)
+            signal_group(proc, kill=True)
             proc.wait()
         if self.scratch.exists():
             for root, dirs, _ in os.walk(self.scratch):  # Kit makes screenshots/ mode 000, which rmtree cannot empty

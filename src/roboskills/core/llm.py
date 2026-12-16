@@ -7,6 +7,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -15,7 +16,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from roboskills.core.process import terminate
+from roboskills.core.process import SESSION, terminate
 
 
 LAST = threading.local()  # .usage: this thread's latest `claude` call's tokens, cost and durations (agent.run logs it)
@@ -71,13 +72,27 @@ def codex_agent_command(model, effort=None, *, reply, images=()):
     return command + ["-o", str(reply), "-"]
 
 
+def windows_exe(name):
+    """The program `name` runs on Windows. npm installs a CLI as a .cmd shim, which CreateProcess finds only by its full
+    name and runs through cmd.exe, whose command line stops at 8191 characters and rewrites % ^ & " in arguments: when
+    the shim launches a native binary (a quoted `%dp0%` path ending in .exe, as Claude Code's does), that binary
+    itself."""
+    path = shutil.which(name)
+    if path and path.lower().endswith(".cmd"):
+        if m := re.search(r'"%dp0%\\([^"]+\.exe)"', Path(path).read_text(errors="replace")):
+            return str(Path(path).parent / m.group(1))
+    return path or name
+
+
 def run_cli(command, stdin, directory, *, env=None, timeout=900, grace=10, cwd=None):
     """Run a model CLI in `cwd` (default `directory`, where stdout.jsonl and stderr.txt go). On a timeout or any
     interruption the CLI's whole process group is stopped and the error raised. Returns (returncode, stdout rows)."""
     directory = Path(directory)
+    if os.name == "nt":
+        command = [windows_exe(command[0]), *command[1:]]
     with (directory / "stdout.jsonl").open("w") as stdout, (directory / "stderr.txt").open("w") as stderr:
         process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=stdout, stderr=stderr, text=True,
-                                   cwd=cwd or directory, env=env, start_new_session=True)  # fmt: skip
+                                   cwd=cwd or directory, env=env, **SESSION)  # fmt: skip
         try:
             process.communicate(stdin, timeout=timeout)
         except BaseException:

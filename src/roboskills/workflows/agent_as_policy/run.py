@@ -24,7 +24,7 @@ from pathlib import Path
 from roboskills.core import agent, skill
 from roboskills.core.episode import OUTCOME, STATUS, Lock, end, locked, make_envs, robot, to_json
 from roboskills.core.llm import claude, deepseek
-from roboskills.core.process import load
+from roboskills.core.process import load, utf8
 from roboskills.eval.records import save
 
 
@@ -97,6 +97,7 @@ def local(adapter, out, kw, model="claude-opus-5-5", max_turns=None, llm=claude)
 
 
 def main():
+    utf8()
     p = argparse.ArgumentParser()
     p.add_argument("--adapter", required=True)
     p.add_argument("--out", type=Path, required=True)
